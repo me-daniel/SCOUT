@@ -1,0 +1,93 @@
+import numpy as np
+import pymupdf
+import pytest
+
+from first.evaluate import ranks
+from scout.corpus import build_rows, parse_title
+from scout.passages import Mark, Passage, main_run, parse, read_image
+from scout.search import BM25
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ('2018/03 FINMA Circular "Outsourcing" (21.09.2017)', ("2018/03", "Outsourcing")),
+        ("2015/02 Circulaire FINMA Risque (07.12.2017) ", ("2015/02", "Risque")),
+    ],
+)
+def test_parse_title(title, expected):
+    assert parse_title(title) == expected
+
+
+def test_german_file_under_english_link_is_not_an_english_version():
+    item = {
+        "Title": '2019/02 FINMA-Rundschreiben "Zinsrisiken" (20.06.2018)',
+        "Date": "20.06.2018",
+        "Link": "/en/x.pdf",
+        "OtherLanguageLinks": [
+            {"Name": "DE", "Url": "/de/x.pdf"},
+            {"Name": "FR", "Url": "/fr/x.pdf"},
+        ],
+    }
+    (row,) = build_rows({"de": [item], "fr": [item], "en": [item]})
+    assert row["languages"] == "de fr"
+    assert "title_en" not in row
+
+
+def test_line_joining():
+    lines = ["Die Geschäfts-", "tätigkeit im Privat-", "und Firmengeschäft"]
+    assert Passage("1", 1, "", lines).text == "Die Geschäftstätigkeit im Privat- und Firmengeschäft"
+
+
+def marks(*numbers):
+    return [Mark(i, rz, 1) for i, rz in enumerate(numbers)]
+
+
+def test_main_run_skips_contents_and_annex():
+    found = marks("1", "3–5", "9", "1", "2", "2.1", "3", "4", "5", "1", "2")
+    kept, notes, end = main_run(found)
+    assert [m.rz for m in kept] == ["1", "2", "2.1", "3", "4", "5"]
+    assert end is found[9]
+    assert "annex" in notes[-1]
+
+
+def test_main_run_accepts_repealed_gap_but_not_stray_number():
+    kept, _, _ = main_run(marks("1", "2", "612", "3", "10", "11"))
+    assert [m.rz for m in kept] == ["1", "2", "3", "10", "11"]
+
+
+def number_image(text):
+    page = pymupdf.open().new_page(width=40, height=16)
+    page.insert_text((3, 12), text, fontname="helv", fontsize=8)
+    return page.get_pixmap(dpi=190)
+
+
+@pytest.mark.parametrize("text", ["1", "7", "10", "18.1", "36.3*", "68", "88", "105", "114*"])
+def test_read_image(text):
+    assert read_image(number_image(text)).rstrip("*") == text.rstrip("*")
+
+
+def test_parse_with_image_numbers(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((85, 150), "I. Purpose", fontname="hebo", fontsize=12)
+    for i, text in enumerate(["First rule of the text.", "Second rule of the text."]):
+        y = 180 + 40 * i
+        page.insert_text((85, y), text, fontsize=10)
+        box = pymupdf.Rect(515, y - 9, 535, y - 1)
+        page.insert_image(box, pixmap=number_image(str(i + 1)))
+    doc.save(tmp_path / "x.pdf")
+    passages, _ = parse(tmp_path / "x.pdf")
+    assert [(p.rz, p.section, p.text) for p in passages] == [
+        ("1", "I. Purpose", "First rule of the text."),
+        ("2", "I. Purpose", "Second rule of the text."),
+    ]
+
+
+def test_bm25_and_ranks():
+    bm25 = BM25(["Banken und Risiken", "Versicherungen melden Vorfälle", "Banken"], "de")
+    scores = bm25.scores(["Vorfall bei Versicherung", "nichts"])
+    assert scores[0].argmax() == 1
+    # no overlap at all: every passage ties, which must not count as a hit
+    assert ranks(scores, [{1}, {0}]).tolist() == [1, 3]
+    assert ranks(np.array([[3.0, 2.0, 1.0]]), [{1, 2}]).tolist() == [2]
