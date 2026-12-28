@@ -1,0 +1,109 @@
+"""Score retrieval on two test sets, against the German and the French passages.
+
+questions    hand-written English questions (first/questions.jsonl)
+paragraphs   official English paragraphs, to be matched to the same Rz in the original
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from scout.corpus import read_table
+from scout.passages import OUT
+from scout.search import BM25, Dense
+
+QUESTIONS = Path(__file__).with_name("questions.jsonl")
+# the safetensors conversions, because the main branch only has an old pickle checkpoint
+TRANSLATORS = {
+    "de": ("Helsinki-NLP/opus-mt-en-de", "0012d6d6ff4b4dd06bee042d3294295f0e587abd"),
+    "fr": ("Helsinki-NLP/opus-mt-en-fr", "c96fcd7f38a4c0d1ac9b61e255b47f3f7ff55e5e"),
+}
+MODELS = ("intfloat/multilingual-e5-base", "BAAI/bge-m3")
+
+
+def translate(texts: list[str], lang: str) -> list[str]:
+    """Translate from English. Results are kept in data/, because this is the slow part."""
+    from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+    path = Path(f"data/translated_{lang}.json")
+    known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    todo = sorted({t for t in texts if t not in known}, key=len)
+    if todo:
+        name, revision = TRANSLATORS[lang]
+        tokenizer = AutoTokenizer.from_pretrained(name, revision=revision)
+        model = AutoModelForSeq2SeqLM.from_pretrained(name, revision=revision, use_safetensors=True)
+        for i in range(0, len(todo), 16):
+            batch = tokenizer(todo[i : i + 16], return_tensors="pt", padding=True, truncation=True)
+            output = model.generate(**batch, max_length=512, num_beams=4)
+            decoded = tokenizer.batch_decode(output, skip_special_tokens=True)
+            known |= dict(zip(todo[i : i + 16], decoded, strict=True))
+        path.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
+    return [known[t] for t in texts]
+
+
+def ranks(scores: np.ndarray, gold: list[set[int]]) -> np.ndarray:
+    """Rank of the first correct passage. Ties count against the system."""
+    return np.array(
+        [
+            1 + (row > max(row[list(g)])).sum() + (row == max(row[list(g)])).sum() - 1
+            for row, g in zip(scores, gold, strict=True)
+        ]
+    )
+
+
+def report(name: str, rank: np.ndarray) -> dict:
+    boot = np.random.default_rng(0).choice(rank, (2000, len(rank)))
+    low, high = np.percentile((boot <= 5).mean(1), [2.5, 97.5])
+    print(
+        f"  {name:34} hit@1 {(rank <= 1).mean():.2f}  hit@5 {(rank <= 5).mean():.2f} "
+        f"[{low:.2f}-{high:.2f}]  MRR@10 {np.where(rank <= 10, 1 / rank, 0).mean():.2f}"
+    )
+    return {"system": name, "ranks": rank.tolist()}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--lang", choices=["de", "fr"], required=True)
+    lang = parser.parse_args().lang
+
+    passages = [json.loads(line) for line in OUT.open(encoding="utf-8")]
+    titles = {(r["number"], x): r[f"title_{x}"] for r in read_table() for x in ("de", "fr", "en")}
+    questions = [json.loads(line) for line in QUESTIONS.open(encoding="utf-8")]
+    english = [p for p in passages if p["lang"] == "en"]
+    sets = {
+        "questions": (
+            [q["question"] for q in questions],
+            [{(q["circular"], rz) for rz in q["rz"]} for q in questions],
+        ),
+        "paragraphs": ([p["text"] for p in english], [{(p["circular"], p["rz"])} for p in english]),
+    }
+    results = []
+    docs = [p for p in passages if p["lang"] == lang]
+    texts = [f"{titles[p['circular'], lang]}. {p['section']}. {p['text']}" for p in docs]
+    index = {(p["circular"], p["rz"]): i for i, p in enumerate(docs)}
+    bm25 = BM25(texts, lang)
+    dense = {m: Dense(texts, m) for m in MODELS}
+    for name, (queries, keys) in sets.items():
+        usable = [i for i, k in enumerate(keys) if k & index.keys()]
+        queries = [queries[i] for i in usable]
+        gold = [{index[k] for k in keys[i] & index.keys()} for i in usable]
+        print(f"{name}, English -> {lang}: {len(queries)} queries, {len(docs)} passages")
+        translated = translate(queries, lang)
+        systems = {
+            "BM25, English query": bm25.scores(queries),
+            "BM25, translated query": bm25.scores(translated),
+        }
+        systems |= {m: d.scores(queries) for m, d in dense.items()}
+        for system, scores in systems.items():
+            entry = report(system, ranks(scores, gold))
+            results.append({"set": name, "lang": lang, **entry})
+            if system == "BM25, translated query" and name == "questions":
+                results[-1]["translated"] = translated
+    out = Path(f"data/eval_{lang}.json")
+    out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
