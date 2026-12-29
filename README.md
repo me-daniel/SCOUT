@@ -6,7 +6,7 @@ Semantic Circular Search Over Unstructured Texts: ask in English, get the matchi
 
 The first hit there, circular 2023/01 Rz 68, is the paragraph with the deadlines for reporting a cyber attack. The search reads only the German and French versions, because 19 of the 37 circulars have no English one.
 
-On 68 test questions the right paragraph comes first for 59% and is in the top 5 for 87%. How that was measured, and what it does not show, is [below](#how-it-is-tested).
+On 68 test questions the right paragraph comes first for 59% and is in the top 5 for 87%, with the off-the-shelf model bge-m3 that a fresh clone uses. Fine-tuning it brought no measurable gain on these questions. How that was measured, and what it does not show, is [below](#how-it-is-tested).
 
 Hobby project. Not an official FINMA tool, not legal advice.
 
@@ -37,7 +37,7 @@ The PDFs and their text are not in this repo, because FINMA allows reproduction 
 
 ### The gate decision
 
-Settings, seed and the gate's limits were fixed before the run, and there was one run: 551 training questions, one epoch, 2.5 minutes on a MacBook GPU. This section was written before the new model was scored on the test set.
+Settings, seed and the gate's limits were fixed before the run, and there was one run: 551 training questions, one epoch, 2.5 minutes on a MacBook GPU. The decision was committed before the new model was scored on the test set.
 
 | 263 validation questions, MRR@10 | bge-m3 | fine-tuned |
 |---|---|---|
@@ -49,7 +49,7 @@ Settings, seed and the gate's limits were fixed before the run, and there was on
 
 Averaged over the 146 paragraphs behind the questions, the gain is 0.192, with a 95% interval starting at 0.147. **The gate promotes the new model.**
 
-That gain is probably too good. The same language model wrote the training and the validation questions, so the new model may have learned its style as well as the subject. The test questions come from another model family.
+That gain is probably too good. The same language model wrote the training and the validation questions, so the new model may have learned its style as well as the subject. The test questions come from another model family, and on them the gain [did not show up](#before-and-after-fine-tuning).
 
 The questions are also not perfect. In a pilot, about one in five was bad: the paragraph did not answer it, it got the paragraph wrong, or it made no sense alone. For validation, 41 of 306 questions were removed for these reasons before training ([list](first/validation_dropped.csv)). An LLM session read and judged them, not an expert in finance. The training questions were not cleaned.
 
@@ -63,7 +63,9 @@ The questions are also not perfect. In a pilot, about one in five was bad: the p
 
 ## Results
 
-Before any training. The search covers all 37 circulars (about 2,900 passages per language).
+### Before any training
+
+The search covers all 37 circulars (about 2,900 passages per language).
 
 68 questions, right passage first / in the top 5:
 
@@ -88,5 +90,20 @@ With 68 questions these numbers are rough: the 95% interval for bge-m3 in the to
 | bge-m3 | 96% / 99% | 95% / 99% |
 
 Full paragraphs share their terms with the original, so translation plus BM25 is almost enough there. Short questions in everyday words are the hard case.
+
+### Before and after fine-tuning
+
+The promoted model was scored once on the test set, after the gate had decided. The last column is the difference in MRR@10 per question, with its 95% interval.
+
+| Test | bge-m3, first / top 5 | fine-tuned, first / top 5 | MRR@10 before → after | Difference |
+|---|---|---|---|---|
+| 68 questions, German | 59% / 82% | 57% / 87% | 0.68 → 0.70 | +0.023 (-0.060 to +0.103) |
+| 68 questions, French | 60% / 87% | 53% / 85% | 0.71 → 0.66 | -0.046 (-0.128 to +0.037) |
+| 589 paragraphs, German | 96% / 99% | 97% / 100% | 0.98 → 0.98 | +0.007 (-0.001 to +0.014) |
+| 589 paragraphs, French | 95% / 99% | 97% / 100% | 0.97 → 0.98 | +0.017 (+0.009 to +0.027) |
+
+On the questions, fine-tuning gained nothing that can be measured: up a little in German, down a little in French, both within chance. 68 questions can only show large differences, so a small gain or loss may be hidden. But a gain as large as the one on validation (0.192) lies outside both intervals. On the full paragraphs there is a small gain in French.
+
+So the gate said yes to a model that is not clearly better on questions from another source. The likely reason is that its validation questions came from the same language model as the training questions; the circulars also differ, and this run cannot separate the two. A better gate would use validation questions from a different source. The decision stays as it was made, because changing it now would mean choosing by the test set.
 
 Test questions are LLM-drafted; part of any gain may reflect LLM phrasing rather than real user queries.
