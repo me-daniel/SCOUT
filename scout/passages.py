@@ -67,11 +67,14 @@ def margin_start(text: str) -> float:
 # --- margin numbers -----------------------------------------------------------------------------
 
 
-def shape(pix: pymupdf.Pixmap) -> tuple[np.ndarray, float]:
-    """Crop to the ink and scale to a fixed grid. Also returns width / height of the ink."""
+def ink_of(pix: pymupdf.Pixmap) -> np.ndarray:
     grey = pymupdf.Pixmap(pymupdf.csGRAY, pymupdf.Pixmap(pix, 0) if pix.alpha else pix)
-    ink = 1 - np.frombuffer(grey.samples, np.uint8).reshape(grey.height, grey.stride) / 255
-    ink = ink[:, : grey.width]
+    pixels = np.frombuffer(grey.samples, np.uint8).reshape(grey.height, grey.stride)
+    return 1 - pixels[:, : grey.width] / 255
+
+
+def shape(ink: np.ndarray) -> tuple[np.ndarray, float]:
+    """Crop to the ink and scale to a fixed grid. Also returns width / height of the ink."""
     rows, cols = np.where(ink.max(1) > 0.4)[0], np.where(ink.max(0) > 0.4)[0]
     if not len(rows):
         return np.zeros((16, 40)), 0.0
@@ -85,24 +88,25 @@ def shape(pix: pymupdf.Pixmap) -> tuple[np.ndarray, float]:
 
 
 @cache
-def template(text: str) -> tuple[np.ndarray, float]:
-    page = pymupdf.open().new_page(width=80, height=30)
-    page.insert_text((5, 20), text, fontname="helv", fontsize=12)
-    return shape(page.get_pixmap(dpi=150))
-
-
-@cache
 def candidates() -> tuple[list[str], np.ndarray, np.ndarray]:
     numbers = [str(n) for n in range(1, 620)]
     numbers += [f"{n}.{k}" for n in range(1, 130) for k in range(1, 10)]
     texts = [n + star for n in numbers for star in ("", "*")]
-    shapes = [template(t) for t in texts]
+    # all on one sheet, 20 per row, in cells of 48 x 24 pt = 100 x 50 pixels
+    page = pymupdf.open().new_page(width=20 * 48, height=(len(texts) // 20 + 1) * 24)
+    writer, font = pymupdf.TextWriter(page.rect), pymupdf.Font("helv")
+    for i, text in enumerate(texts):
+        writer.append((i % 20 * 48 + 5, i // 20 * 24 + 18), text, font=font, fontsize=12)
+    writer.write_text(page)
+    sheet = ink_of(page.get_pixmap(dpi=150))
+    cells = [(i // 20 * 50, i % 20 * 100) for i in range(len(texts))]
+    shapes = [shape(sheet[y : y + 50, x : x + 100]) for y, x in cells]
     return texts, np.array([s[0].ravel() for s in shapes]), np.array([s[1] for s in shapes])
 
 
 def read_image(pix: pymupdf.Pixmap) -> str:
     """Read a margin number that was saved as an image, by comparing it with rendered numbers."""
-    grid, ratio = shape(pix)
+    grid, ratio = shape(ink_of(pix))
     texts, grids, ratios = candidates()
     score = grids @ grid.ravel() - 0.5 * np.abs(np.log((ratio + 1e-9) / ratios))
     return texts[int(score.argmax())]

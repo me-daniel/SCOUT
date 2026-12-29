@@ -1,8 +1,10 @@
+import httpx
 import numpy as np
 import pymupdf
 import pytest
 
 from first.evaluate import ranks
+from first.generate import ask, training_passages
 from scout.corpus import build_rows, parse_title
 from scout.passages import Mark, Passage, main_run, parse, read_image
 from scout.search import BM25
@@ -106,3 +108,25 @@ def test_bm25_and_ranks():
     # no overlap at all: every passage ties, which must not count as a hit
     assert ranks(scores, [{1}, {0}]).tolist() == [1, 3]
     assert ranks(np.array([[3.0, 2.0, 1.0]]), [{1, 2}]).tolist() == [2]
+
+
+def test_training_passages_leave_out_test_circulars():
+    row = {"rz": "1", "text": "x" * 100}
+    passages = [row | {"circular": c, "lang": x} for c in "AB" for x in ("de", "fr", "en")]
+    assert {(p["circular"], p["lang"]) for p in training_passages(passages, {"A"})} == {
+        ("B", "de"),
+        ("B", "fr"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("content", "finish", "expected"),
+    [("Who signs?", "stop", "Who signs?"), ("SKIP", "stop", None), ("Who is?", "length", None)],
+)
+def test_ask_keeps_only_finished_questions(content, finish, expected):
+    choice = {"message": {"content": content}, "finish_reason": finish}
+    reply = {"choices": [choice], "usage": {"completion_tokens": 5}}
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=reply))
+    passage = {"circular": "B", "lang": "de", "rz": "1", "section": "", "text": "x"}
+    with httpx.Client(transport=transport, base_url="http://x") as client:
+        assert ask(client, passage)["question"] == expected
