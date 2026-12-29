@@ -13,9 +13,9 @@ import matplotlib.pyplot as plt
 
 OUT = Path("docs/top5.png")
 SYSTEMS = {
-    "BM25, translated query": "BM25,\ntranslated question",
+    "BM25, translated query": "Keyword search\n(BM25, translated question)",
     "intfloat/multilingual-e5-base": "multilingual-e5-base",
-    "BAAI/bge-m3": "bge-m3",
+    "BAAI/bge-m3": "SCOUT (bge-m3)",
 }
 LANGS = {"de": ("German passages", "#257de0"), "fr": ("French passages", "#f47230")}
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
