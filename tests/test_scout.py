@@ -84,6 +84,21 @@ def test_parse_with_image_numbers(tmp_path):
     ]
 
 
+def test_parse_starred_ranges_but_not_sample_forms(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    rules = [("1", 0.88), ("2*", 0.88), ("3*-12*", 0.82), ("13", 0.88)]
+    for i, (number, x) in enumerate(rules):
+        page.insert_text((85, 150 + 40 * i), f"Rule number {i}.", fontsize=11)
+        page.insert_text((page.rect.width * x, 150 + 40 * i), number, fontsize=11)
+    form = doc.new_page(width=842, height=595)
+    form.insert_text((750, 200), "612", fontsize=11)
+    doc.save(tmp_path / "x.pdf")
+    passages, _ = parse(tmp_path / "x.pdf")
+    assert [p.rz for p in passages] == ["1", "2", "3-12", "13"]
+    assert passages[2].text == "Rule number 2."
+
+
 def test_bm25_and_ranks():
     bm25 = BM25(["Banken und Risiken", "Versicherungen melden Vorfälle", "Banken"], "de")
     scores = bm25.scores(["Vorfall bei Versicherung", "nichts"])

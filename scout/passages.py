@@ -7,6 +7,7 @@ import json
 import re
 import sys
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -18,7 +19,8 @@ from scout.corpus import pdf_path, read_table
 
 OUT = Path("data/passages.jsonl")
 MARK = re.compile(r"(\d{1,3})(?:\.(\d{1,2}))?(?:\s*[-–]\s*(\d{1,3})(?:\.\d{1,2})?)?\s*\*{0,2}")
-MARGIN = 0.835  # share of the page width where the margin column starts
+RANGE = re.compile(r"\d{1,3}\*?\s*[-–]\s*\d{1,3}\*?")
+MARGIN, RANGE_MARGIN = 0.835, 0.815  # share of the page width where the margin column starts
 REPEALED = re.compile(r"(aufgehoben|abrogés?|abrogée?s?|repealed|abrogated)\W*", re.IGNORECASE)
 
 
@@ -55,6 +57,11 @@ class Passage:
             else:
                 out = f"{out} {line}".strip()
         return out
+
+
+def margin_start(text: str) -> float:
+    """Ranges such as 100*-104* are wider, so they start further left."""
+    return RANGE_MARGIN if RANGE.fullmatch(text.strip()) else MARGIN
 
 
 # --- margin numbers -----------------------------------------------------------------------------
@@ -103,18 +110,21 @@ def read_image(pix: pymupdf.Pixmap) -> str:
 
 def page_marks(page: pymupdf.Page, lines: list[tuple]) -> list[Mark]:
     width, height, number = page.rect.width, page.rect.height, page.number + 1
-    marks = [
-        Mark(y0, re.sub(r"[\s*]", "", text), number)
-        for x0, y0, _, y1, text, *_ in lines
-        if x0 > width * MARGIN and y1 < height * 0.94 and MARK.fullmatch(text)
-    ]
+    if width > height:  # landscape pages are sample forms, their numbers are not margin numbers
+        return []
+    marks = []
+    for x0, y0, _, y1, text, *_ in lines:
+        rz = re.sub(r"[\s*]", "", text)
+        if x0 > width * margin_start(text) and y1 < height * 0.94 and MARK.fullmatch(rz):
+            marks.append(Mark(y0, rz, number))
     # Many circulars were saved with the margin numbers turned into small images.
-    for image in page.get_image_info():
-        x0, y0, x1, y1 = image["bbox"]
+    # Repealed numbers can be stacked on one spot, so each spot is read once.
+    spots = {tuple(round(v) for v in i["bbox"]): i["bbox"] for i in page.get_image_info()}
+    for x0, y0, x1, y1 in spots.values():
         in_margin = x0 > width * MARGIN and height * 0.1 < y0 and y1 < height * 0.94
         if in_margin and x1 - x0 < 30 and 3 < y1 - y0 < 15:
             # rendered from the page, because the stored image lacks its transparency mask
-            rz = read_image(page.get_pixmap(clip=image["bbox"], dpi=200)).rstrip("*")
+            rz = read_image(page.get_pixmap(clip=(x0, y0, x1, y1), dpi=200)).rstrip("*")
             marks.append(Mark(y0, rz, number, from_image=True))
     return sorted(marks, key=lambda m: m.y)
 
@@ -157,7 +167,7 @@ def page_lines(page: pymupdf.Page) -> list[tuple]:
             parts = [[], []]
             for span in line["spans"]:
                 if span["text"].strip():
-                    in_margin = span["bbox"][0] > page.rect.width * MARGIN
+                    in_margin = span["bbox"][0] > page.rect.width * margin_start(span["text"])
                     in_margin = in_margin and re.fullmatch(r"[\d.*–\- ]+", span["text"])
                     parts[bool(in_margin)].append(span)
             for spans in parts:
@@ -198,7 +208,7 @@ def parse(path: Path) -> tuple[list[Passage], list[str]]:
         events += [
             (x[1], 1, x)
             for x in lines
-            if x[0] < page.rect.width * MARGIN and height * 0.09 < x[1] < height * 0.94
+            if x[0] < page.rect.width * margin_start(x[4]) and height * 0.09 < x[1] < height * 0.94
         ]
         for y, kind, item in sorted(events, key=lambda e: e[:2]):
             if end and (number, y) >= (end.page, end.y - 3):
@@ -224,19 +234,22 @@ def parse(path: Path) -> tuple[list[Passage], list[str]]:
 
 def main() -> None:
     wanted = sys.argv[1:]
+    jobs = [
+        (row["number"], lang)
+        for row in read_table()
+        if not wanted or row["number"] in wanted
+        for lang in row["languages"].split()
+    ]
     OUT.parent.mkdir(exist_ok=True)
-    with OUT.open("w", encoding="utf-8") as f:
-        for row in read_table():
-            if wanted and row["number"] not in wanted:
-                continue
-            for lang in row["languages"].split():
-                passages, notes = parse(pdf_path(row["number"], lang))
-                kept = [p for p in passages if p.text and not REPEALED.fullmatch(p.text)]
-                for p in kept:
-                    record = {"circular": row["number"], "lang": lang, "rz": p.rz}
-                    record |= {"page": p.page, "section": p.section, "text": p.text}
-                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                print(f"{row['number']} {lang}: {len(kept)} passages", *notes, sep="\n    ")
+    with ProcessPoolExecutor(6) as pool, OUT.open("w", encoding="utf-8") as f:
+        parsed = pool.map(parse, [pdf_path(*job) for job in jobs])
+        for (number, lang), (passages, notes) in zip(jobs, parsed, strict=True):
+            kept = [p for p in passages if p.text and not REPEALED.fullmatch(p.text)]
+            for p in kept:
+                record = {"circular": number, "lang": lang, "rz": p.rz}
+                record |= {"page": p.page, "section": p.section, "text": p.text}
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(f"{number} {lang}: {len(kept)} passages", *notes, sep="\n    ")
 
 
 if __name__ == "__main__":

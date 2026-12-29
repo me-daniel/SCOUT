@@ -18,3 +18,51 @@
 {"id": "m4", "circular": "2013/08", "rz": ["57"], "question": "Where do we note which people know about a client's secret takeover plans?"}
 {"id": "m5", "circular": "2013/08", "rz": ["9"], "question": "When does a piece of news count as publicly known?"}
 {"id": "m6", "circular": "2013/08", "rz": ["26"], "question": "Is pushing the price just before the end of the trading day forbidden?"}
+{"id": "v1", "circular": "2016/07", "rz": ["8", "17"], "question": "Do we need to record the sound of a video onboarding call?"}
+{"id": "v2", "circular": "2016/07", "rz": ["12"], "question": "Does the customer have to agree before we start a recorded video call?"}
+{"id": "v3", "circular": "2016/07", "rz": ["15"], "question": "Which identity documents are accepted for video identification?"}
+{"id": "v4", "circular": "2016/07", "rz": ["18", "19", "21", "22"], "question": "When must an employee break off a video identification?"}
+{"id": "v5", "circular": "2016/07", "rz": ["34", "35", "36", "37", "37.1"], "question": "How can we confirm the home address of someone who signs up online?"}
+{"id": "v6", "circular": "2016/07", "rz": ["44.1"], "question": "Can a customer use the new Swiss electronic ID to open an account?"}
+{"id": "v7", "circular": "2016/07", "rz": ["33.1"], "question": "Can we skip the test payment if we read the chip in the passport?"}
+{"id": "v8", "circular": "2016/07", "rz": ["51"], "question": "Can we hire another company to identify new customers for us?"}
+{"id": "g1", "circular": "2017/01", "rz": ["17"], "question": "How many members of a bank's board of directors must be independent?"}
+{"id": "g2", "circular": "2017/01", "rz": ["33"], "question": "Can the chair of a bank's board also sit on the audit committee?"}
+{"id": "g3", "circular": "2017/01", "rz": ["28"], "question": "How often does a bank's board have to review its own performance?"}
+{"id": "g4", "circular": "2017/01", "rz": ["31"], "question": "Which banks need both an audit committee and a risk committee?"}
+{"id": "g5", "circular": "2017/01", "rz": ["83", "85", "86"], "question": "Can a small bank hand its internal audit to an outside audit firm?"}
+{"id": "g6", "circular": "2017/01", "rz": ["75"], "question": "How often does a bank's risk control report to the board of directors?"}
+{"id": "g7", "circular": "2017/01", "rz": ["68"], "question": "Does the chief risk officer need a seat on the executive board?"}
+{"id": "g8", "circular": "2017/01", "rz": ["80"], "question": "What does the compliance function have to report to a bank's board every year?"}
+{"id": "n1", "circular": "2026/01", "rz": ["65"], "question": "From when does a category 3 bank have to apply the climate risk rules?"}
+{"id": "n2", "circular": "2026/01", "rz": ["11", "12"], "question": "What is the difference between physical risks and transition risks?"}
+{"id": "n3", "circular": "2026/01", "rz": ["7"], "question": "Are small, well-capitalised banks exempt from the rules on nature-related financial risks?"}
+{"id": "n4", "circular": "2026/01", "rz": ["35", "36", "37"], "question": "Should climate risk change whom we lend to and on what terms?"}
+{"id": "n5", "circular": "2026/01", "rz": ["32"], "question": "Do we have to check that our public sustainability claims match what we actually do?"}
+{"id": "n6", "circular": "2026/01", "rz": ["33"], "question": "Do the largest banks have to include climate risks in their stress tests?"}
+{"id": "l1", "circular": "2025/03", "rz": ["84"], "question": "By what date must an insurer send its yearly liquidity report to FINMA?"}
+{"id": "l2", "circular": "2025/03", "rz": ["87", "88", "89", "90", "91", "92"], "question": "Which liquidity problems does an insurer have to report immediately?"}
+{"id": "l3", "circular": "2025/03", "rz": ["56"], "question": "How often should an insurer run liquidity stress tests?"}
+{"id": "l4", "circular": "2025/03", "rz": ["73", "74", "75", "76", "77", "78", "79", "80"], "question": "What belongs in an insurer's emergency plan for a cash shortage?"}
+{"id": "l5", "circular": "2025/03", "rz": ["81"], "question": "How often does an insurer have to review its contingency funding plan?"}
+{"id": "l6", "circular": "2025/03", "rz": ["23"], "question": "Can an insurer count the same asset both as a cash inflow and as part of its liquidity potential?"}
+{"id": "a1", "circular": "2016/03", "rz": ["50"], "question": "By when does an insurer have to submit its ORSA report?"}
+{"id": "a2", "circular": "2016/03", "rz": ["40", "41", "45", "46", "47"], "question": "What has to be in the ORSA report sent to FINMA?"}
+{"id": "a3", "circular": "2016/03", "rz": ["51", "52"], "question": "Can an insurer be excused from reporting on its own risk and solvency assessment?"}
+{"id": "a4", "circular": "2016/03", "rz": ["33"], "question": "What would force an insurer to redo its own risk assessment before the next yearly round?"}
+{"id": "c1", "circular": "2025/02", "rz": ["5", "6", "7", "8"], "question": "What do we have to tell retail clients about the risk of losing money with CFDs?"}
+{"id": "c2", "circular": "2025/02", "rz": ["9", "10"], "question": "At what share of a client's portfolio is a single stock an unusual concentration?"}
+{"id": "c3", "circular": "2025/02", "rz": ["15", "16", "17", "18", "19", "20", "21", "22"], "question": "What must clients be told before we lend out their securities?"}
+{"id": "c4", "circular": "2025/02", "rz": ["30"], "question": "Can a client ask how much commission we actually received from third parties?"}
+{"id": "c5", "circular": "2025/02", "rz": ["23", "25"], "question": "Do we have to tell clients that we also recommend our own funds?"}
+{"id": "c6", "circular": "2025/02", "rz": ["14"], "question": "What do we have to ask about a client's investment knowledge and experience?"}
+{"id": "d1", "circular": "2008/03", "rz": ["9"], "question": "From how many depositors is taking in money considered a commercial activity?"}
+{"id": "d2", "circular": "2008/03", "rz": ["8.1"], "question": "What is the maximum amount of public deposits a company without a banking licence may hold?"}
+{"id": "d3", "circular": "2008/03", "rz": ["29"], "question": "Can a company take savings deposits from its own employees?"}
+{"id": "d4", "circular": "2008/03", "rz": ["16.2"], "question": "Is money that customers keep in an account with a crypto trader a deposit?"}
+{"id": "d5", "circular": "2008/03", "rz": ["12"], "question": "Does a down payment or a rent deposit count as a deposit?"}
+{"id": "d6", "circular": "2008/03", "rz": ["18.1"], "question": "How much can a customer keep on a prepaid payment card before it counts as a deposit?"}
+{"id": "i1", "circular": "2011/01", "rz": ["8", "9", "59"], "question": "Is a debt collection agency subject to the Anti-Money Laundering Act?"}
+{"id": "i2", "circular": "2011/01", "rz": ["60", "61", "62"], "question": "Does a company that pays out salaries for other firms fall under the anti-money laundering rules?"}
+{"id": "i3", "circular": "2011/01", "rz": ["85", "86", "87"], "question": "Can a hotel change money for guests without falling under the anti-money laundering rules?"}
+{"id": "i4", "circular": "2011/01", "rz": ["142", "143", "144", "145", "146"], "question": "From what turnover or number of clients does someone count as a professional financial intermediary?"}

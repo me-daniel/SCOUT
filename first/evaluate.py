@@ -2,6 +2,9 @@
 
 questions    hand-written English questions (first/questions.jsonl)
 paragraphs   official English paragraphs, to be matched to the same Rz in the original
+
+Circulars that have a question are the test circulars. Both sets come only from them and they
+are never used for training. The search always runs over all circulars.
 """
 
 import argparse
@@ -71,7 +74,8 @@ def main() -> None:
     passages = [json.loads(line) for line in OUT.open(encoding="utf-8")]
     titles = {(r["number"], x): r[f"title_{x}"] for r in read_table() for x in ("de", "fr", "en")}
     questions = [json.loads(line) for line in QUESTIONS.open(encoding="utf-8")]
-    english = [p for p in passages if p["lang"] == "en"]
+    held_out = {q["circular"] for q in questions}
+    english = [p for p in passages if p["lang"] == "en" and p["circular"] in held_out]
     sets = {
         "questions": (
             [q["question"] for q in questions],
