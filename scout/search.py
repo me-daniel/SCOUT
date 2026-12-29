@@ -1,7 +1,9 @@
 """Search over passages: BM25 and multilingual embeddings."""
 
+import hashlib
 import re
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import snowballstemmer
@@ -49,7 +51,15 @@ class Dense:
 
         self.query_prefix, passage_prefix = PREFIXES.get(model, ("", ""))
         self.model = SentenceTransformer(model, device=device)
-        self.vectors = self.encode([passage_prefix + t for t in texts])
+        # passages take minutes on CPU, so their vectors are kept per model and text
+        key = hashlib.sha256("\0".join([model, passage_prefix, *texts]).encode()).hexdigest()
+        path = Path(f"data/vectors/{key[:16]}.npy")
+        if path.exists():
+            self.vectors = np.load(path)
+        else:
+            self.vectors = self.encode([passage_prefix + t for t in texts])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.save(path, self.vectors)
 
     def encode(self, texts: list[str]) -> np.ndarray:
         return self.model.encode(texts, normalize_embeddings=True, batch_size=16)

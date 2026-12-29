@@ -1,6 +1,6 @@
 """Score retrieval on two test sets, against the German and the French passages.
 
-questions    hand-written English questions (first/questions.jsonl)
+questions    English questions, drafted with an LLM and answered blind by a second one
 paragraphs   official English paragraphs, to be matched to the same Rz in the original
 
 Circulars that have a question are the test circulars. Both sets come only from them and they
@@ -42,7 +42,7 @@ def translate(texts: list[str], lang: str) -> list[str]:
             output = model.generate(**batch, max_length=512, num_beams=4)
             decoded = tokenizer.batch_decode(output, skip_special_tokens=True)
             known |= dict(zip(todo[i : i + 16], decoded, strict=True))
-        path.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
+            path.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
     return [known[t] for t in texts]
 
 

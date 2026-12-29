@@ -1,5 +1,5 @@
 {"id": "o1", "circular": "2018/03", "rz": ["14"], "question": "What details do we have to record in our list of outsourced activities?"}
-{"id": "o2", "circular": "2018/03", "rz": ["8"], "question": "Which tasks must stay in-house and can never be given to an external provider?"}
+{"id": "o2", "circular": "2018/03", "rz": ["8"], "question": "Which management tasks can never be outsourced?"}
 {"id": "o3", "circular": "2018/03", "rz": ["33"], "question": "Our vendor wants to bring in another company to do part of the work. What do we need to have agreed?"}
 {"id": "o4", "circular": "2018/03", "rz": ["30", "31"], "question": "Can a Swiss bank move an important function to a provider in India?"}
 {"id": "o5", "circular": "2018/03", "rz": ["26"], "question": "Do our auditors need a contractual right to examine the supplier's books?"}
@@ -7,9 +7,9 @@
 {"id": "o7", "circular": "2018/03", "rz": ["22"], "question": "Are there easier rules when the work is handed to a sister company in the same group?"}
 {"id": "r1", "circular": "2023/01", "rz": ["60"], "question": "When do we have to tell the supervisor about a serious IT outage?"}
 {"id": "r2", "circular": "2023/01", "rz": ["69"], "question": "Is it mandatory to have ethical hackers try to break into our systems?"}
-{"id": "r3", "circular": "2023/01", "rz": ["20"], "question": "Which requirements can small banks skip?"}
+{"id": "r3", "circular": "2023/01", "rz": ["20"], "question": "Which of the rules do category 4 and 5 banks not have to follow?"}
 {"id": "r4", "circular": "2023/01", "rz": ["10"], "question": "What is the difference between how fast a system must be back and how much data may be lost?"}
-{"id": "r5", "circular": "2023/01", "rz": ["92"], "question": "How often do emergency plans have to be rehearsed?"}
+{"id": "r5", "circular": "2023/01", "rz": ["92"], "question": "How often does a bank have to test its business continuity and disaster recovery plans?"}
 {"id": "r6", "circular": "2023/01", "rz": ["79"], "question": "What applies if sensitive information is kept on servers outside the country?"}
 {"id": "r7", "circular": "2023/01", "rz": ["51"], "question": "May programmers try out new software on the live system?"}
 {"id": "m1", "circular": "2013/08", "rz": ["30"], "question": "Is it allowed to place orders and cancel them before they are filled to fake demand?"}
@@ -21,8 +21,8 @@
 {"id": "v1", "circular": "2016/07", "rz": ["8", "17"], "question": "Do we need to record the sound of a video onboarding call?"}
 {"id": "v2", "circular": "2016/07", "rz": ["12"], "question": "Does the customer have to agree before we start a recorded video call?"}
 {"id": "v3", "circular": "2016/07", "rz": ["15"], "question": "Which identity documents are accepted for video identification?"}
-{"id": "v4", "circular": "2016/07", "rz": ["18", "19", "21", "22"], "question": "When must an employee break off a video identification?"}
-{"id": "v5", "circular": "2016/07", "rz": ["34", "35", "36", "37", "37.1"], "question": "How can we confirm the home address of someone who signs up online?"}
+{"id": "v4", "circular": "2016/07", "rz": ["18", "19", "21"], "question": "When must an employee break off a video identification?"}
+{"id": "v5", "circular": "2016/07", "rz": ["34", "35", "36", "37", "37.1", "41"], "question": "How can we confirm the home address of someone who signs up online?"}
 {"id": "v6", "circular": "2016/07", "rz": ["44.1"], "question": "Can a customer use the new Swiss electronic ID to open an account?"}
 {"id": "v7", "circular": "2016/07", "rz": ["33.1"], "question": "Can we skip the test payment if we read the chip in the passport?"}
 {"id": "v8", "circular": "2016/07", "rz": ["51"], "question": "Can we hire another company to identify new customers for us?"}
@@ -37,7 +37,7 @@
 {"id": "n1", "circular": "2026/01", "rz": ["65"], "question": "From when does a category 3 bank have to apply the climate risk rules?"}
 {"id": "n2", "circular": "2026/01", "rz": ["11", "12"], "question": "What is the difference between physical risks and transition risks?"}
 {"id": "n3", "circular": "2026/01", "rz": ["7"], "question": "Are small, well-capitalised banks exempt from the rules on nature-related financial risks?"}
-{"id": "n4", "circular": "2026/01", "rz": ["35", "36", "37"], "question": "Should climate risk change whom we lend to and on what terms?"}
+{"id": "n4", "circular": "2026/01", "rz": ["35", "36", "37", "38", "39", "40", "41"], "question": "Should climate risk change whom we lend to and on what terms?"}
 {"id": "n5", "circular": "2026/01", "rz": ["32"], "question": "Do we have to check that our public sustainability claims match what we actually do?"}
 {"id": "n6", "circular": "2026/01", "rz": ["33"], "question": "Do the largest banks have to include climate risks in their stress tests?"}
 {"id": "l1", "circular": "2025/03", "rz": ["84"], "question": "By what date must an insurer send its yearly liquidity report to FINMA?"}
@@ -49,7 +49,7 @@
 {"id": "a1", "circular": "2016/03", "rz": ["50"], "question": "By when does an insurer have to submit its ORSA report?"}
 {"id": "a2", "circular": "2016/03", "rz": ["40", "41", "45", "46", "47"], "question": "What has to be in the ORSA report sent to FINMA?"}
 {"id": "a3", "circular": "2016/03", "rz": ["51", "52"], "question": "Can an insurer be excused from reporting on its own risk and solvency assessment?"}
-{"id": "a4", "circular": "2016/03", "rz": ["33"], "question": "What would force an insurer to redo its own risk assessment before the next yearly round?"}
+{"id": "a4", "circular": "2016/03", "rz": ["33"], "question": "When does an insurer have to repeat its ORSA outside the yearly round?"}
 {"id": "c1", "circular": "2025/02", "rz": ["5", "6", "7", "8"], "question": "What do we have to tell retail clients about the risk of losing money with CFDs?"}
 {"id": "c2", "circular": "2025/02", "rz": ["9", "10"], "question": "At what share of a client's portfolio is a single stock an unusual concentration?"}
 {"id": "c3", "circular": "2025/02", "rz": ["15", "16", "17", "18", "19", "20", "21", "22"], "question": "What must clients be told before we lend out their securities?"}
@@ -57,12 +57,12 @@
 {"id": "c5", "circular": "2025/02", "rz": ["23", "25"], "question": "Do we have to tell clients that we also recommend our own funds?"}
 {"id": "c6", "circular": "2025/02", "rz": ["14"], "question": "What do we have to ask about a client's investment knowledge and experience?"}
 {"id": "d1", "circular": "2008/03", "rz": ["9"], "question": "From how many depositors is taking in money considered a commercial activity?"}
-{"id": "d2", "circular": "2008/03", "rz": ["8.1"], "question": "What is the maximum amount of public deposits a company without a banking licence may hold?"}
+{"id": "d2", "circular": "2008/03", "rz": ["8.1"], "question": "Up to what total can a firm take public deposits without needing a banking licence?"}
 {"id": "d3", "circular": "2008/03", "rz": ["29"], "question": "Can a company take savings deposits from its own employees?"}
-{"id": "d4", "circular": "2008/03", "rz": ["16.2"], "question": "Is money that customers keep in an account with a crypto trader a deposit?"}
+{"id": "d4", "circular": "2008/03", "rz": ["16.2"], "question": "Are customer accounts at a crypto trader exempt from the rules on deposits?"}
 {"id": "d5", "circular": "2008/03", "rz": ["12"], "question": "Does a down payment or a rent deposit count as a deposit?"}
 {"id": "d6", "circular": "2008/03", "rz": ["18.1"], "question": "How much can a customer keep on a prepaid payment card before it counts as a deposit?"}
 {"id": "i1", "circular": "2011/01", "rz": ["8", "9", "59"], "question": "Is a debt collection agency subject to the Anti-Money Laundering Act?"}
 {"id": "i2", "circular": "2011/01", "rz": ["60", "61", "62"], "question": "Does a company that pays out salaries for other firms fall under the anti-money laundering rules?"}
 {"id": "i3", "circular": "2011/01", "rz": ["85", "86", "87"], "question": "Can a hotel change money for guests without falling under the anti-money laundering rules?"}
-{"id": "i4", "circular": "2011/01", "rz": ["142", "143", "144", "145", "146"], "question": "From what turnover or number of clients does someone count as a professional financial intermediary?"}
+{"id": "i4", "circular": "2011/01", "rz": ["142", "143", "144"], "question": "From what turnover or number of clients does someone count as a professional financial intermediary?"}
