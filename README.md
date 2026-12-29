@@ -35,7 +35,23 @@ The PDFs and their text are not in this repo, because FINMA allows reproduction 
 3. The gate: the new model replaces the current one only if MRR@10 on four validation circulars rises by at least 0.02 and the 95% interval of the gain stays above zero. The search then uses it without any other change.
 4. `first.evaluate`: scores every model on the frozen test set.
 
-The full training run has not happened yet. Its before/after comparison goes under [Results](#results), whichever way it turns out.
+### The gate decision
+
+Settings, seed and the gate's limits were fixed before the run, and there was one run: 551 training questions, one epoch, 2.5 minutes on a MacBook GPU. This section was written before the new model was scored on the test set.
+
+| 263 validation questions, MRR@10 | bge-m3 | fine-tuned |
+|---|---|---|
+| all four circulars | 0.732 | 0.914 |
+| 2017/05 | 0.760 | 0.941 |
+| 2018/02 | 0.647 | 0.859 |
+| 2019/02 | 0.763 | 0.916 |
+| 2025/01 | 0.720 | 0.903 |
+
+Averaged over the 146 paragraphs behind the questions, the gain is 0.192, with a 95% interval starting at 0.147. **The gate promotes the new model.**
+
+That gain is probably too good. The same language model wrote the training and the validation questions, so the new model may have learned its style as well as the subject. The test questions come from another model family.
+
+The questions are also not perfect. In a pilot, about one in five was bad: the paragraph did not answer it, it got the paragraph wrong, or it made no sense alone. For validation, 41 of 306 questions were removed for these reasons before training ([list](first/validation_dropped.csv)). An LLM session read and judged them, not an expert in finance. The training questions were not cleaned.
 
 ## How it is tested
 
