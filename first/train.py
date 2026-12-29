@@ -8,6 +8,7 @@ The test set plays no part in that decision.
 """
 
 import argparse
+import csv
 import json
 import time
 from collections import defaultdict
@@ -22,6 +23,11 @@ from scout.corpus import read_titles
 from scout.passages import OUT as PASSAGES
 from scout.search import BASE, CURRENT, Dense, current_model, index_texts
 
+# Validation questions judged bad by reading them next to their paragraph, before any training.
+# Reasons: unanswered (the paragraph does not answer it), misread (it gets the paragraph wrong),
+# unclear (makes no sense without the paragraph), language (not a proper English question)
+DROPPED = Path("first/validation_dropped.csv")
+SEED = 0
 # smallest mean gain in MRR@10 worth a new model, fixed before the first full training run
 MIN_GAIN = 0.02
 
@@ -34,6 +40,11 @@ def split(questions: list[dict], held_out: set[str]) -> tuple[list[dict], list[d
     usable = [q for q in questions if q["question"]]
     train = [q for q in usable if q["circular"] not in VALIDATION]
     return train, [q for q in usable if q["circular"] in VALIDATION]
+
+
+def read_dropped() -> set[tuple[str, str, str]]:
+    with DROPPED.open(encoding="utf-8", newline="") as f:
+        return {(r["circular"], r["lang"], r["rz"]) for r in csv.DictReader(f)}
 
 
 def mrr(model: str, questions: list[dict], passages: list[dict], device: str) -> np.ndarray:
@@ -91,7 +102,7 @@ def fit(pairs: list[tuple[str, str]], out: Path, args: argparse.Namespace) -> No
         save_strategy="no",
         logging_steps=20,
         report_to="none",
-        seed=0,
+        seed=SEED,
     )
     # compares within the whole batch but holds only 4 pairs in memory at a time
     loss = CachedMultipleNegativesRankingLoss(model, mini_batch_size=4)
@@ -122,6 +133,8 @@ def main() -> None:
             strict=True,
         )
     )
+    dropped = read_dropped()
+    validation = [q for q in validation if (q["circular"], q["lang"], q["rz"]) not in dropped]
     # a few margin numbers exist in one language only
     validation = [
         q for q in validation if all((q["circular"], x, q["rz"]) in texts for x in ("de", "fr"))
@@ -139,8 +152,15 @@ def main() -> None:
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment("scout")
     with mlflow.start_run(run_name=out.name):
-        mlflow.log_params({k: str(v) for k, v in vars(args).items()} | {"base": BASE})
-        mlflow.log_params({"pairs": len(pairs), "validation_questions": len(validation)})
+        mlflow.log_params({k: str(v) for k, v in vars(args).items()} | {"base": BASE, "seed": SEED})
+        mlflow.log_params(
+            {
+                "pairs": len(pairs),
+                "validation_questions": len(validation),
+                "validation_dropped": len(dropped),
+                "min_gain": MIN_GAIN,
+            }
+        )
         start = time.time()
         fit(pairs, out, args)
         mlflow.log_metric("train_seconds", time.time() - start)
