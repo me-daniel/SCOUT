@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from first import generate
-from first.evaluate import paired, ranks
+from first.evaluate import join, paired, ranks
 from first.generate import ask, training_passages
 from first.train import paragraph_gains, promote, split
 from scout.app import Search, create_app, subtitle
@@ -114,6 +114,20 @@ def test_bm25_and_ranks():
     # no overlap at all: every passage ties, which must not count as a hit
     assert ranks(scores, [{1}, {0}]).tolist() == [1, 3]
     assert ranks(np.array([[3.0, 2.0, 1.0]]), [{1, 2}]).tolist() == [2]
+    # two correct passages tied at the top are a hit, a wrong one tied with them is not
+    assert ranks(np.array([[3.0, 3.0, 1.0]]), [{0, 1}]).tolist() == [1]
+    assert ranks(np.array([[3.0, 3.0, 3.0]]), [{0, 1}]).tolist() == [2]
+
+
+def test_join_keeps_the_better_language():
+    docs = {
+        "de": [{"circular": "a", "rz": "1"}, {"circular": "a", "rz": "2"}],
+        "fr": [{"circular": "a", "rz": "2"}, {"circular": "a", "rz": "3"}],
+    }
+    scores = {"de": np.array([[0.5, 0.1]]), "fr": np.array([[0.9, 0.3]])}
+    joined, index = join(scores, docs)
+    assert index == {("a", "1"): 0, ("a", "2"): 1, ("a", "3"): 2}
+    assert joined.tolist() == [[0.5, 0.9, 0.3]]
 
 
 def test_training_passages_leave_out_test_circulars():

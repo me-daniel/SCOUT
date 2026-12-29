@@ -28,7 +28,7 @@ The first search downloads bge-m3 (about 2 GB) and embeds 5,800 passages, which 
 
 The API is `GET /search?q=...&k=5`, documented under `/docs`. `--model` takes any sentence-transformers model, by name or folder.
 
-The PDFs and their text are not in this repo, because FINMA allows reproduction only with its written consent. The commands above build everything locally in `data/`.
+The repo holds the titles, numbers and links of the circulars, but not the PDFs or their text, because FINMA allows reproduction only with its written consent. The commands above build everything locally in `data/`.
 
 ## FIRST: Fine-tuning, Indexing, Retrieval Scoring & Tracking
 
@@ -51,21 +51,22 @@ Settings, seed and the gate's limits were fixed before the run, and there was on
 | 2019/02 | 0.763 | 0.916 |
 | 2025/01 | 0.720 | 0.903 |
 
-Averaged over the 146 paragraphs behind the questions, the gain is 0.192, with a 95% interval starting at 0.147. **The gate promotes the new model.**
+The table averages over questions, a gain of 0.181. The gate averages over the 146 paragraphs behind them, so that a paragraph with two questions does not count twice: 0.192, with a 95% interval starting at 0.147. **The gate promotes the new model.**
 
 That gain is probably too good. The same language model wrote the training and the validation questions, so the new model may have learned its style as well as the subject. The test questions come from another model family, and on them the gain [did not show up](#before-and-after-fine-tuning).
 
 ![The training run in MLflow with its scores and the gate result](docs/mlflow.png)
 
-The questions are also not perfect. In a pilot, about one in five was bad: the paragraph did not answer it, it got the paragraph wrong, or it made no sense alone. For validation, 41 of 306 questions were removed for these reasons before training ([list](first/validation_dropped.csv)). An LLM session read and judged them, not an expert in finance. The training questions were not cleaned.
+The questions are also not perfect. In a pilot, about one in five was bad: the paragraph did not answer it, it got the paragraph wrong, or it made no sense alone. For validation, 41 of 306 questions were removed for these reasons before training ([list](first/validation_dropped.csv)), and 2 more dropped out because SCOUT misreads one margin number in the French 2017/05 (36.4 as 36.1). An LLM session read and judged them, not an expert in finance. The training questions were not cleaned.
 
 ## How it is tested
 
 - 68 English questions from 11 circulars. The search runs over all 37 current circulars, and the 11 are never used for training.
+- A hit is a passage with at least one accepted margin number. 20 of the 68 questions accept more than one, so a hit may hold only part of the answer.
 - The questions and their answers were drafted with Claude Opus 5.6 (Anthropic). A second LLM from another company, OpenAI's Codex, then answered them blind. All 68 answers overlapped, 35 named exactly the same margin numbers. The differences were settled by checking the passages again, and the set was frozen before any training. No expert in financial regulation has reviewed it.
 - A second test takes FINMA's official English paragraphs and looks for the same margin number in German and French.
 - The baseline to beat is a fair one: BM25 on the question translated to German or French, and off-the-shelf multilingual models.
-- Training questions come only from the other 26 circulars and are never used for testing. They are written by a different model family, Muse Glimmer 1.5 30B (Meta, run locally), so that fine-tuning cannot simply learn the style of the test questions.
+- Training questions come only from the other 26 circulars (22 for training, 4 for validation) and are never used for testing. They are written by a different model family, Muse Glimmer 1.5 30B (Meta, run locally), so that fine-tuning cannot simply learn the style of the test questions.
 
 ## Results
 
@@ -82,7 +83,7 @@ The search covers all 37 circulars (about 2,900 passages per language).
 | multilingual-e5-base | 41% / 63% | 44% / 74% |
 | bge-m3 | 59% / 82% | 60% / 87% |
 
-The search page ranks both languages together: 59% / 87% with bge-m3.
+The search page ranks both languages together: 59% / 87% with bge-m3 (`first.evaluate --lang both`).
 
 With 68 questions these numbers are rough: the 95% interval for bge-m3 in the top 5 is 74-91% in German and 78-94% in French.
 
@@ -105,11 +106,14 @@ The promoted model was scored once on the test set, after the gate had decided. 
 |---|---|---|---|---|
 | 68 questions, German | 59% / 82% | 57% / 87% | 0.68 → 0.70 | +0.023 (-0.060 to +0.103) |
 | 68 questions, French | 60% / 87% | 53% / 85% | 0.71 → 0.66 | -0.046 (-0.128 to +0.037) |
+| 68 questions, both together | 59% / 87% | 54% / 87% | 0.70 → 0.68 | -0.024 (-0.099 to +0.057) |
 | 589 paragraphs, German | 96% / 99% | 97% / 100% | 0.98 → 0.98 | +0.007 (-0.001 to +0.014) |
 | 589 paragraphs, French | 95% / 99% | 97% / 100% | 0.97 → 0.98 | +0.017 (+0.009 to +0.027) |
 
-On the questions, fine-tuning gained nothing that can be measured: up a little in German, down a little in French, both within chance. 68 questions can only show large differences, so a small gain or loss may be hidden. But a gain as large as the one on validation (0.192) lies outside both intervals. On the full paragraphs there is a small gain in French.
+On the questions, fine-tuning gained nothing that can be measured: up a little in German, down a little in French and in both together, all within chance. 68 questions can only show large differences, so a small gain or loss may be hidden. But a gain as large as the one on validation (0.192) lies outside all three intervals. On the full paragraphs there is a small gain in French.
 
-So the gate said yes to a model that is not clearly better on questions from another source. The likely reason is that its validation questions came from the same language model as the training questions; the circulars also differ, and this run cannot separate the two. A better gate would use validation questions from a different source. The decision stays as it was made, because changing it now would mean choosing by the test set.
+The two models also differ in length limit: the fine-tuned one reads at most 256 tokens per text, bge-m3 up to 8,192. Part of the difference may come from that, though it cuts only 58 of the 5,793 passages and none that answers a test question.
+
+So the gate said yes to a model that is not clearly better on questions from another source. The likely reason is that its validation questions came from the same language model as the training questions; the circulars also differ, and this run cannot separate the two. A better gate would use validation questions from a different source. The decision stays as it was made, because changing it now would mean choosing by the test set. The fine-tuned weights are not in the repo, so a fresh clone searches with bge-m3.
 
 Test questions are LLM-drafted; part of any gain may reflect LLM phrasing rather than real user queries.

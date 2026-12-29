@@ -112,6 +112,7 @@ def fit(pairs: list[tuple[str, str]], out: Path, args: argparse.Namespace) -> No
 
 def main() -> None:
     import mlflow
+    import torch
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--questions", type=Path, default=GENERATED)
@@ -119,8 +120,11 @@ def main() -> None:
     parser.add_argument("--max-steps", type=int, default=-1, help="for a short trial")
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--lr", type=float, default=2e-5)
-    parser.add_argument("--device", default="mps")
+    parser.add_argument("--device", help="default: cuda, mps or cpu, the first there is")
     args = parser.parse_args()
+    if args.device is None:
+        mps = "mps" if torch.backends.mps.is_available() else "cpu"
+        args.device = "cuda" if torch.cuda.is_available() else mps
 
     passages = [json.loads(line) for line in PASSAGES.open(encoding="utf-8")]
     held_out = {json.loads(line)["circular"] for line in QUESTIONS.open(encoding="utf-8")}

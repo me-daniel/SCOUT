@@ -47,13 +47,29 @@ def translate(texts: list[str], lang: str) -> list[str]:
 
 
 def ranks(scores: np.ndarray, gold: list[set[int]]) -> np.ndarray:
-    """Rank of the first correct passage. Ties count against the system."""
-    return np.array(
-        [
-            1 + (row > max(row[list(g)])).sum() + (row == max(row[list(g)])).sum() - 1
-            for row, g in zip(scores, gold, strict=True)
-        ]
-    )
+    """Rank of the first correct passage. Ties with wrong passages count against the system."""
+    result = []
+    for row, g in zip(scores, gold, strict=True):
+        correct = row[list(g)]
+        best = correct.max()
+        result.append(1 + (row >= best).sum() - (correct == best).sum())
+    return np.array(result)
+
+
+def join(
+    scores: dict[str, np.ndarray], docs: dict[str, list[dict]]
+) -> tuple[np.ndarray, dict[tuple[str, str], int]]:
+    """Rank German and French together, as the search page does: a paragraph's better version counts."""
+    index = {}
+    for passages in docs.values():
+        for p in passages:
+            index.setdefault((p["circular"], p["rz"]), len(index))
+    joined = np.full((len(next(iter(scores.values()))), len(index)), -np.inf)
+    for lang, values in scores.items():
+        for i, p in enumerate(docs[lang]):
+            column = index[p["circular"], p["rz"]]
+            joined[:, column] = np.maximum(joined[:, column], values[:, i])
+    return joined, index
 
 
 def report(name: str, rank: np.ndarray) -> dict:
@@ -82,15 +98,45 @@ def paired(new: np.ndarray, old: np.ndarray) -> dict[str, tuple[float, float, fl
     return result
 
 
+def print_paired(model: str, new: np.ndarray, old: np.ndarray) -> None:
+    print(f"  {model} minus {BASE}:")
+    for measure, (gain, low, high) in paired(new, old).items():
+        print(f"    {measure:7} {gain:+.3f} [{low:+.3f} to {high:+.3f}]")
+
+
+def score_both(passages: list[dict], questions: list[dict], model: str | None) -> list[dict]:
+    """The questions on both languages at once. Only for embeddings: BM25 scores of two
+    languages are not on one scale."""
+    docs = {x: [p for p in passages if p["lang"] == x] for x in TRANSLATORS}
+    titles = read_titles()
+    queries = [q["question"] for q in questions]
+    print(f"questions, English -> de and fr together: {len(queries)} queries")
+    found, results = {}, []
+    for name in (*MODELS, *filter(None, [model])):
+        scores = {x: Dense(index_texts(docs[x], titles), name).scores(queries) for x in docs}
+        joined, index = join(scores, docs)
+        gold = [{index[q["circular"], rz] for rz in q["rz"]} for q in questions]
+        found[name] = ranks(joined, gold)
+        results.append({"set": "questions", "lang": "both", **report(name, found[name])})
+    if model:
+        print_paired(model, found[model], found[BASE])
+    return results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lang", choices=["de", "fr"], required=True)
+    parser.add_argument("--lang", choices=["de", "fr", "both"], required=True)
     parser.add_argument("--model", help="also score this fine-tuned model")
     args = parser.parse_args()
     lang = args.lang
 
     passages = [json.loads(line) for line in OUT.open(encoding="utf-8")]
     questions = [json.loads(line) for line in QUESTIONS.open(encoding="utf-8")]
+    out = Path(f"data/eval_{lang}.json")
+    if lang == "both":
+        results = score_both(passages, questions, args.model)
+        out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+        return
     held_out = {q["circular"] for q in questions}
     english = [p for p in passages if p["lang"] == "en" and p["circular"] in held_out]
     sets = {
@@ -123,11 +169,7 @@ def main() -> None:
             if system == "BM25, translated query" and name == "questions":
                 results[-1]["translated"] = translated
         if args.model:
-            new, old = (ranks(systems[m], gold) for m in (args.model, BASE))
-            print(f"  {args.model} minus {BASE}:")
-            for measure, (gain, low, high) in paired(new, old).items():
-                print(f"    {measure:7} {gain:+.3f} [{low:+.3f} to {high:+.3f}]")
-    out = Path(f"data/eval_{lang}.json")
+            print_paired(args.model, *(ranks(systems[m], gold) for m in (args.model, BASE)))
     out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
