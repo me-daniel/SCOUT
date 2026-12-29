@@ -8,18 +8,45 @@ Uses the model that first.train promoted last, or bge-m3 if there is none. --mod
 
 import argparse
 import json
+import re
 from pathlib import Path
 from typing import Annotated
 
+import pymupdf
 from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
 
-from scout.corpus import read_table, read_titles
+from scout.corpus import pdf_path, read_table, read_titles
 from scout.passages import OUT as PASSAGES
 from scout.search import Dense, current_model, index_texts
 
 LANGS = ("de", "fr")
 PAGE = Path(__file__).with_name("index.html")
+
+
+def subtitle(first_page: str) -> str:
+    """The long official title, printed between the short one and the reference block."""
+    found = re.search(
+        r"(?:Rundschreiben|Circular) \d{4}/\d+\s*\n(.*?)\n\s*(?:Referenz|Reference):",
+        first_page,
+        re.DOTALL,
+    )
+    blocks = re.split(r"\n\s*\n", found[1].strip()) if found else []
+    text = " ".join(" ".join(blocks[1:]).split())
+    return re.sub(
+        r"(?<=[a-zäöüß])- (?=[a-zäöüß])(?!und |oder )", "", text
+    )  # words split across lines
+
+
+def official_title(row: dict) -> str:
+    """Short and long title, in English if FINMA has one."""
+    lang = "en" if row["title_en"] else "de"
+    with pymupdf.open(pdf_path(row["number"], lang)) as pdf:
+        long = subtitle(pdf[0].get_text())
+    short = row[f"title_{lang}"]
+    if long.startswith(short):
+        return long
+    return f"{short}: {long}" if long else short
 
 
 class Search:
@@ -47,7 +74,7 @@ class Search:
         row = self.table[circular]
         return {
             "circular": circular,
-            "title": row["title_en"] or row["title_de"],
+            "title": row["title"],
             "rz": rz,
             "score": round(score, 3),
             "pdf": {x: f"{row[f'pdf_{x}']}#page={page}" for x, page in pages.items()},
@@ -81,7 +108,8 @@ def main() -> None:
     if not PASSAGES.exists():
         parser.error(f"{PASSAGES} is missing, run scout.corpus --pdfs and scout.passages first")
     passages = [json.loads(line) for line in PASSAGES.open(encoding="utf-8")]
-    search = Search(passages, read_table(), args.model)
+    table = [row | {"title": official_title(row)} for row in read_table()]
+    search = Search(passages, table, args.model)
     if args.question is None:
         import uvicorn
 

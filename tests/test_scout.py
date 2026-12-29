@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from first.evaluate import ranks
 from first.generate import ask, training_passages
 from first.train import paragraph_gains, promote, split
-from scout.app import Search, create_app
+from scout.app import Search, create_app, subtitle
 from scout.corpus import build_rows, parse_title
 from scout.passages import Mark, Passage, main_run, parse, read_image
 from scout.search import BM25
@@ -173,7 +173,7 @@ def test_search_joins_languages_and_returns_links_without_text(monkeypatch):
         key | {"lang": "de", "rz": "2", "page": 4, "text": "other"},
         key | {"lang": "fr", "rz": "2", "page": 5, "text": "best"},
     ]
-    row = {"number": "2018/03", "title_de": "Auslagerung", "title_en": ""}
+    row = {"number": "2018/03", "title": "Auslagerung"}
     table = [row | {"pdf_de": "https://x/de.pdf", "pdf_fr": "https://x/fr.pdf"}]
     client = TestClient(create_app(Search(passages, table, "some-model")))
 
@@ -190,3 +190,9 @@ def test_search_joins_languages_and_returns_links_without_text(monkeypatch):
     ]
     assert client.get("/search", params={"q": ""}).status_code == 422
     assert "SCOUT" in client.get("/").text
+
+
+def test_long_title_is_read_from_the_first_page():
+    page = "www.finma.ch \n \nCircular 2017/6 \nShort \n \nLong title \nin two li- \nnes \n \n \nReference: \nx"
+    assert subtitle(page) == "Long title in two lines"
+    assert subtitle("no title page") == ""
