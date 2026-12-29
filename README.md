@@ -51,6 +51,8 @@ Averaged over the 146 paragraphs behind the questions, the gain is 0.192, with a
 
 That gain is probably too good. The same language model wrote the training and the validation questions, so the new model may have learned its style as well as the subject. The test questions come from another model family, and on them the gain [did not show up](#before-and-after-fine-tuning).
 
+![The training run in MLflow with its scores and the gate result](docs/mlflow.png)
+
 The questions are also not perfect. In a pilot, about one in five was bad: the paragraph did not answer it, it got the paragraph wrong, or it made no sense alone. For validation, 41 of 306 questions were removed for these reasons before training ([list](first/validation_dropped.csv)). An LLM session read and judged them, not an expert in finance. The training questions were not cleaned.
 
 ## How it is tested
