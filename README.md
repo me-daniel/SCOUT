@@ -8,6 +8,10 @@ The first hit there, circular 2023/01 Rz 68, is the paragraph with the deadlines
 
 On 68 test questions the right paragraph comes first for 59% and is in the top 5 for 87%, with the off-the-shelf model bge-m3 that a fresh clone uses. Fine-tuning it brought no measurable gain on these questions. How that was measured, and what it does not show, is [below](#how-it-is-tested).
 
+The chart shows each language searched on its own; the 59% and 87% are for both ranked together.
+
+![Bar chart: right paragraph in the top 5 on 68 English test questions. BM25 with the translated question: 37% German, 41% French. multilingual-e5-base: 63% German, 74% French. bge-m3: 82% German, 87% French.](docs/top5.png)
+
 Hobby project. Not an official FINMA tool, not legal advice.
 
 ## Try it
