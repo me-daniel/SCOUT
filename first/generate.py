@@ -50,9 +50,9 @@ def ask(client: httpx.Client, passage: dict) -> dict:
     prompt = PROMPT.format(section=passage["section"], text=passage["text"])
     body = {
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 80,
+        "max_tokens": 400,  # includes the thinking, which this model cannot switch off
         "temperature": 0.7,
-        "chat_template_kwargs": {"enable_thinking": False},
+        "chat_template_kwargs": {"reasoning_effort": "low"},
     }
     reply = client.post("/v1/chat/completions", json=body).raise_for_status().json()
     choice = reply["choices"][0]
@@ -60,7 +60,11 @@ def ask(client: httpx.Client, passage: dict) -> dict:
     if choice["finish_reason"] != "stop" or not question.endswith("?"):
         question = None  # skipped, cut off or not a question
     key = {k: passage[k] for k in ("circular", "lang", "rz")}
-    return key | {"question": question, "tokens": reply["usage"]["completion_tokens"]}
+    return key | {
+        "question": question,
+        "finish": choice["finish_reason"],
+        "tokens": reply["usage"]["completion_tokens"],
+    }
 
 
 def main() -> None:
@@ -76,7 +80,8 @@ def main() -> None:
     done = set()
     if OUT.exists():
         rows = map(json.loads, OUT.open(encoding="utf-8"))
-        done = {(r["circular"], r["lang"], r["rz"]) for r in rows}
+        # a cut-off reply is asked again
+        done = {(r["circular"], r["lang"], r["rz"]) for r in rows if r["finish"] == "stop"}
     todo = training_passages(passages, held_out)[: args.limit]
     todo = [p for p in todo if (p["circular"], p["lang"], p["rz"]) not in done]
 
@@ -95,6 +100,8 @@ def main() -> None:
                 f.flush()
                 count, kept = count + 1, kept + (row["question"] is not None)
                 tokens += row["tokens"]
+            if not kept:
+                raise SystemExit(f"no question from the first {count} passages, check the model")
     seconds = time.time() - start
     print(f"{count} passages, {kept} questions, {seconds:.0f} s, {tokens / seconds:.0f} tokens/s")
     print(f"{len(todo) - count} passages left")

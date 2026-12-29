@@ -1,9 +1,12 @@
+import json
+
 import httpx
 import numpy as np
 import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
+from first import generate
 from first.evaluate import ranks
 from first.generate import ask, training_passages
 from first.train import paragraph_gains, promote, split
@@ -196,3 +199,21 @@ def test_long_title_is_read_from_the_first_page():
     page = "www.finma.ch \n \nCircular 2017/6 \nShort \n \nLong title \nin two li- \nnes \n \n \nReference: \nx"
     assert subtitle(page) == "Long title in two lines"
     assert subtitle("no title page") == ""
+
+
+def test_generation_stops_when_no_reply_is_usable_and_asks_again(tmp_path, monkeypatch):
+    passage = {"circular": "2019/02", "lang": "de", "rz": "1", "section": "", "text": "x" * 80}
+    (tmp_path / "passages.jsonl").write_text(json.dumps(passage) + "\n")
+    monkeypatch.setattr(generate, "PASSAGES", tmp_path / "passages.jsonl")
+    monkeypatch.setattr(generate, "OUT", tmp_path / "generated.jsonl")
+    monkeypatch.setattr("sys.argv", ["generate"])
+    row = {"circular": "2019/02", "lang": "de", "rz": "1", "tokens": 9}
+
+    monkeypatch.setattr(generate, "ask", lambda *_: row | {"question": None, "finish": "length"})
+    with pytest.raises(SystemExit, match="no question"):
+        generate.main()
+    monkeypatch.setattr(generate, "ask", lambda *_: row | {"question": "Who?", "finish": "stop"})
+    generate.main()
+    generate.main()  # already answered, nothing is added
+    lines = (tmp_path / "generated.jsonl").read_text().splitlines()
+    assert [json.loads(line)["question"] for line in lines] == [None, "Who?"]
