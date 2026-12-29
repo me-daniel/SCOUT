@@ -20,6 +20,9 @@ from first.evaluate import QUESTIONS
 from scout.passages import OUT as PASSAGES
 
 OUT = Path("data/generated.jsonl")
+# questions on these only decide whether a trained model is better: two circulars on banks, one on
+# insurers, one on securities trading
+VALIDATION = {"2019/02", "2017/05", "2018/02", "2025/01"}
 PROMPT = """You write search questions for people who work at a Swiss bank or insurer.
 
 Below is one paragraph from a FINMA circular, section "{section}". Write one question in English that this \
@@ -27,23 +30,25 @@ paragraph answers.
 - Ask what someone would really type before they know the rule. Do not mention the paragraph, the \
 circular or a margin number.
 - Use everyday words. Do not translate the paragraph's own phrases one by one.
-- The question must make sense without seeing the paragraph.
+- The question must make sense without seeing the paragraph. Do not write "this" or "these" for \
+something only the paragraph names.
 - At most 25 words. Reply with the question only.
-- If the paragraph has no rule or fact worth asking about, reply with SKIP.
+- If the paragraph has no rule or fact worth asking about, or only states a purpose or scope or points \
+to other sections, reply with SKIP.
 
 Paragraph:
 {text}"""
 
 
 def training_passages(passages: list[dict], held_out: set[str]) -> list[dict]:
-    """German and French passages with enough text, in a fixed random order."""
+    """German and French passages with enough text in a fixed random order, validation first."""
     usable = [
         p
         for p in passages
         if p["lang"] in ("de", "fr") and p["circular"] not in held_out and len(p["text"]) >= 80
     ]
     random.Random(0).shuffle(usable)
-    return usable
+    return sorted(usable, key=lambda p: p["circular"] not in VALIDATION)
 
 
 def ask(client: httpx.Client, passage: dict) -> dict:

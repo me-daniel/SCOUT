@@ -17,12 +17,11 @@ import numpy as np
 
 from first.evaluate import QUESTIONS, ranks
 from first.generate import OUT as GENERATED
+from first.generate import VALIDATION
 from scout.corpus import read_titles
 from scout.passages import OUT as PASSAGES
 from scout.search import BASE, CURRENT, Dense, current_model, index_texts
 
-# two on banks, one on insurers, one on securities trading
-VALIDATION = {"2019/02", "2017/05", "2018/02", "2025/01"}
 # smallest mean gain in MRR@10 worth a new model, fixed before the first full training run
 MIN_GAIN = 0.02
 
@@ -75,7 +74,7 @@ def fit(pairs: list[tuple[str, str]], out: Path, args: argparse.Namespace) -> No
         SentenceTransformerTrainer,
         SentenceTransformerTrainingArguments,
     )
-    from sentence_transformers.losses import MultipleNegativesRankingLoss
+    from sentence_transformers.losses import CachedMultipleNegativesRankingLoss
 
     model = SentenceTransformer(BASE, device=args.device)
     model.max_seq_length = 256
@@ -94,7 +93,8 @@ def fit(pairs: list[tuple[str, str]], out: Path, args: argparse.Namespace) -> No
         report_to="none",
         seed=0,
     )
-    loss = MultipleNegativesRankingLoss(model)
+    # compares within the whole batch but holds only 4 pairs in memory at a time
+    loss = CachedMultipleNegativesRankingLoss(model, mini_batch_size=4)
     SentenceTransformerTrainer(model=model, args=settings, train_dataset=data, loss=loss).train()
     model.save_pretrained(str(out))
 

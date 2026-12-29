@@ -125,6 +125,13 @@ def test_training_passages_leave_out_test_circulars():
     }
 
 
+def test_validation_passages_come_first():
+    row = {"lang": "de", "text": "x" * 100}
+    passages = [row | {"circular": c, "rz": str(i)} for i in range(5) for c in ("B", "2019/02")]
+    order = [p["circular"] for p in training_passages(passages, set())]
+    assert order == ["2019/02"] * 5 + ["B"] * 5
+
+
 @pytest.mark.parametrize(
     ("content", "finish", "expected"),
     [("Who signs?", "stop", "Who signs?"), ("SKIP", "stop", None), ("Who is?", "length", None)],
