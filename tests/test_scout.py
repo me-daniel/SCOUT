@@ -2,10 +2,12 @@ import httpx
 import numpy as np
 import pymupdf
 import pytest
+from fastapi.testclient import TestClient
 
 from first.evaluate import ranks
 from first.generate import ask, training_passages
 from first.train import paragraph_gains, promote, split
+from scout.app import Search, create_app
 from scout.corpus import build_rows, parse_title
 from scout.passages import Mark, Passage, main_run, parse, read_image
 from scout.search import BM25
@@ -154,3 +156,37 @@ def test_german_and_french_question_on_one_paragraph_count_once():
     questions = [{"circular": c, "rz": rz} for c, rz in keys]
     gains = paragraph_gains(np.array([1, 0.5, 0.25]), np.array([0, 0.5, 0]), questions)
     assert gains.tolist() == [0.5, 0.25]
+
+
+def test_search_joins_languages_and_returns_links_without_text(monkeypatch):
+    class FakeDense:
+        def __init__(self, texts, model):
+            self.texts = texts
+
+        def scores(self, queries):
+            return np.array([[float("best" in t) for t in self.texts]])
+
+    monkeypatch.setattr("scout.app.Dense", FakeDense)
+    key = {"circular": "2018/03", "section": "I"}
+    passages = [
+        key | {"lang": "de", "rz": "1", "page": 3, "text": "other"},
+        key | {"lang": "de", "rz": "2", "page": 4, "text": "other"},
+        key | {"lang": "fr", "rz": "2", "page": 5, "text": "best"},
+    ]
+    row = {"number": "2018/03", "title_de": "Auslagerung", "title_en": ""}
+    table = [row | {"pdf_de": "https://x/de.pdf", "pdf_fr": "https://x/fr.pdf"}]
+    client = TestClient(create_app(Search(passages, table, "some-model")))
+
+    reply = client.get("/search", params={"q": "outsourcing", "k": 1}).json()
+    assert reply["model"] == "some-model"
+    assert reply["results"] == [
+        {
+            "circular": "2018/03",
+            "title": "Auslagerung",
+            "rz": "2",
+            "score": 1.0,
+            "pdf": {"de": "https://x/de.pdf#page=4", "fr": "https://x/fr.pdf#page=5"},
+        }
+    ]
+    assert client.get("/search", params={"q": ""}).status_code == 422
+    assert "SCOUT" in client.get("/").text

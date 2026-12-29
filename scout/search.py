@@ -1,12 +1,17 @@
 """Search over passages: BM25 and multilingual embeddings."""
 
 import hashlib
+import json
 import re
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import snowballstemmer
+
+BASE = "BAAI/bge-m3"
+CURRENT = Path("models/current.json")  # written by first.train when it promotes a model
 
 STEMMERS = {
     lang: snowballstemmer.stemmer(name)
@@ -50,12 +55,21 @@ class BM25:
 PREFIXES = {"intfloat/multilingual-e5-base": ("query: ", "passage: ")}
 
 
+def current_model() -> str:
+    return json.loads(CURRENT.read_text())["model"] if CURRENT.exists() else BASE
+
+
+@lru_cache(maxsize=1)
+def load_model(name: str, device: str):
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(name, device=device)
+
+
 class Dense:
     def __init__(self, texts: list[str], model: str, device: str = "cpu"):
-        from sentence_transformers import SentenceTransformer
-
         self.query_prefix, passage_prefix = PREFIXES.get(model, ("", ""))
-        self.model = SentenceTransformer(model, device=device)
+        self.model = load_model(model, device)
         # passages take minutes on CPU, so their vectors are kept per model and text
         key = hashlib.sha256("\0".join([model, passage_prefix, *texts]).encode()).hexdigest()
         path = Path(f"data/vectors/{key[:16]}.npy")

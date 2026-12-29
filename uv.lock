@@ -2192,6 +2192,7 @@ dependencies = [
     { name = "accelerate" },
     { name = "alembic" },
     { name = "datasets" },
+    { name = "fastapi" },
     { name = "httpx" },
     { name = "mlflow-skinny" },
     { name = "numpy" },
@@ -2201,6 +2202,7 @@ dependencies = [
     { name = "sentencepiece" },
     { name = "snowballstemmer" },
     { name = "sqlalchemy" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -2214,6 +2216,7 @@ requires-dist = [
     { name = "accelerate", specifier = ">=1.16.0" },
     { name = "alembic", specifier = ">=1.20.1" },
     { name = "datasets", specifier = ">=5.2.0" },
+    { name = "fastapi", specifier = ">=0.170" },
     { name = "httpx" },
     { name = "mlflow-skinny", specifier = ">=3.19.0" },
     { name = "numpy", specifier = ">=2.6.0" },
@@ -2223,6 +2226,7 @@ requires-dist = [
     { name = "sentencepiece", specifier = ">=0.2.3" },
     { name = "snowballstemmer", specifier = ">=3.2.1" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
+    { name = "uvicorn", specifier = ">=0.58" },
 ]
 
 [package.metadata.requires-dev]

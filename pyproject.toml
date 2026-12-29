@@ -9,6 +9,7 @@ dependencies = [
     "accelerate>=1.16.0",
     "alembic>=1.20.1",
     "datasets>=5.2.0",
+    "fastapi>=0.170",
     "httpx",
     "mlflow-skinny>=3.19.0",
     "numpy>=2.6.0",
@@ -18,6 +19,7 @@ dependencies = [
     "sentencepiece>=0.2.3",
     "snowballstemmer>=3.2.1",
     "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58",
 ]
 
 [dependency-groups]

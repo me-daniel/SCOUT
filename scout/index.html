@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCOUT</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d9de, #3a4048); --soft: light-dark(#5b6570, #a3adb8); --link: light-dark(#0b5cad, #7db8f5); }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  p { margin: .3rem 0 1.2rem; color: var(--soft); }
+  form { display: flex; gap: .5rem; }
+  input { flex: 1; min-width: 0; }
+  input, button { font: inherit; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: 6px; }
+  ol { list-style: none; padding: 0; margin: 1rem 0; }
+  li { padding: .8rem 0; border-top: 1px solid var(--line); }
+  a { color: var(--link); margin-right: 1rem; }
+  .rz { font-weight: 600; }
+  .title { display: block; }
+  small { color: var(--soft); }
+</style>
+<h1>SCOUT</h1>
+<p>Ask in English, find the paragraph in FINMA circulars in German and French.</p>
+<form>
+  <input name="q" aria-label="Question" minlength="3" maxlength="500" required autofocus
+    placeholder="Can we outsource the compliance function?">
+  <button>Search</button>
+</form>
+<ol aria-live="polite"></ol>
+<small>Hobby project. Not an official FINMA tool, not legal advice. <span id="model"></span></small>
+<script>
+  const form = document.querySelector("form"), list = document.querySelector("ol")
+  const names = { de: "German PDF", fr: "French PDF" }
+  const add = (parent, tag, text, props = {}) =>
+    parent.appendChild(Object.assign(document.createElement(tag), { textContent: text }, props))
+
+  async function search(q) {
+    list.replaceChildren()
+    const wait = add(list, "li", "Searching…")
+    try {
+      const reply = await fetch("/search?" + new URLSearchParams({ q }))
+      if (!reply.ok) throw new Error(reply.status)
+      const { results, model } = await reply.json()
+      list.replaceChildren()
+      for (const hit of results) {
+        const li = add(list, "li", "")
+        add(li, "span", `Circular ${hit.circular}, Rz ${hit.rz}`, { className: "rz" })
+        add(li, "span", hit.title, { className: "title" })
+        for (const [lang, href] of Object.entries(hit.pdf))
+          add(li, "a", names[lang], { href, target: "_blank", rel: "noopener" })
+      }
+      document.querySelector("#model").textContent = `Model: ${model}`
+    } catch (error) {
+      wait.textContent = `Search failed (${error.message})`
+      list.replaceChildren(wait)
+    }
+  }
+  form.addEventListener("submit", event => {
+    event.preventDefault()
+    history.replaceState(null, "", "?" + new URLSearchParams({ q: form.q.value }))
+    search(form.q.value)
+  })
+  form.q.value = new URLSearchParams(location.search).get("q") ?? ""
+  if (form.q.value) search(form.q.value)
+</script>
+</html>

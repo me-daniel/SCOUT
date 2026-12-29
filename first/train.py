@@ -19,12 +19,10 @@ from first.evaluate import QUESTIONS, ranks
 from first.generate import OUT as GENERATED
 from scout.corpus import read_titles
 from scout.passages import OUT as PASSAGES
-from scout.search import Dense, index_texts
+from scout.search import BASE, CURRENT, Dense, current_model, index_texts
 
-BASE = "BAAI/bge-m3"
 # two on banks, one on insurers, one on securities trading
 VALIDATION = {"2019/02", "2017/05", "2018/02", "2025/01"}
-CURRENT = Path("models/current.json")
 # smallest mean gain in MRR@10 worth a new model, fixed before the first full training run
 MIN_GAIN = 0.02
 
@@ -146,7 +144,7 @@ def main() -> None:
         start = time.time()
         fit(pairs, out, args)
         mlflow.log_metric("train_seconds", time.time() - start)
-        current = json.loads(CURRENT.read_text())["model"] if CURRENT.exists() else BASE
+        current = current_model()
         old = mrr(current, validation, passages, args.device)
         new = mrr(str(out), validation, passages, args.device)
         gains = paragraph_gains(new, old, validation)

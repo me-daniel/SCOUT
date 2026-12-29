@@ -1,19 +1,41 @@
 # SCOUT
 
-Semantic Circular Search Over Unstructured Texts: ask in English, get the matching passages from FINMA circulars in German and French, with circular number, margin number and a link to the PDF.
+Semantic Circular Search Over Unstructured Texts: ask in English, get the matching paragraph of a FINMA circular in German and French, with circular number, margin number (Rz) and a link to the page in the PDF.
+
+![Search page with the question "Do we have to tell FINMA about a cyber attack, and how fast?"](docs/screenshot.png)
+
+The first hit there, circular 2023/01 Rz 68, is the paragraph with the deadlines for reporting a cyber attack. The search reads only the German and French versions, because 19 of the 37 circulars have no English one.
+
+On 68 test questions the right paragraph comes first for 59% and is in the top 5 for 87%. How that was measured, and what it does not show, is [below](#how-it-is-tested).
 
 Hobby project. Not an official FINMA tool, not legal advice.
 
-## Setup
+## Try it
 
 ```
 uv sync
-uv run python -m scout.corpus --pdfs     # list the circulars and download the PDFs
+uv run python -m scout.corpus --pdfs     # list the circulars and download the PDFs (31 MB)
 uv run python -m scout.passages          # cut them into passages by margin number
-uv run python -m first.evaluate --lang de
+uv run python -m scout.app "Can we outsource the compliance function?"
+uv run python -m scout.app               # search page and API on http://127.0.0.1:8000
 ```
 
+The first search downloads bge-m3 (about 2 GB) and embeds 5,800 passages, which takes about 15 minutes on a laptop CPU. After that a search takes a fraction of a second.
+
+The API is `GET /search?q=...&k=5`, documented under `/docs`. `--model` takes any sentence-transformers model, by name or folder.
+
 The PDFs and their text are not in this repo, because FINMA allows reproduction only with its written consent. The commands above build everything locally in `data/`.
+
+## FIRST: Fine-tuning, Indexing, Retrieval Scoring & Tracking
+
+`scout/` is the search, `first/` is the part that tries to make it better:
+
+1. `first.generate`: a local LLM writes one English question per training paragraph.
+2. `first.train`: fine-tunes bge-m3 on these pairs and logs parameters and scores to MLflow.
+3. The gate: the new model replaces the current one only if MRR@10 on four validation circulars rises by at least 0.02 and the 95% interval of the gain stays above zero. The search then uses it without any other change.
+4. `first.evaluate`: scores every model on the frozen test set.
+
+The full training run has not happened yet. Its before/after comparison goes under [Results](#results), whichever way it turns out.
 
 ## How it is tested
 
@@ -35,6 +57,8 @@ Before any training. The search covers all 37 circulars (about 2,900 passages pe
 | BM25, translated question | 12% / 37% | 22% / 41% |
 | multilingual-e5-base | 41% / 63% | 44% / 74% |
 | bge-m3 | 59% / 82% | 60% / 87% |
+
+The search page ranks both languages together: 59% / 87% with bge-m3.
 
 With 68 questions these numbers are rough: the 95% interval for bge-m3 in the top 5 is 74-91% in German and 78-94% in French.
 
