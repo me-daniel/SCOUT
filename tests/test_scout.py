@@ -5,6 +5,7 @@ import pytest
 
 from first.evaluate import ranks
 from first.generate import ask, training_passages
+from first.train import lowest_gain, split
 from scout.corpus import build_rows, parse_title
 from scout.passages import Mark, Passage, main_run, parse, read_image
 from scout.search import BM25
@@ -130,3 +131,18 @@ def test_ask_keeps_only_finished_questions(content, finish, expected):
     passage = {"circular": "B", "lang": "de", "rz": "1", "section": "", "text": "x"}
     with httpx.Client(transport=transport, base_url="http://x") as client:
         assert ask(client, passage)["question"] == expected
+
+
+def test_split_keeps_circulars_apart():
+    rows = [{"circular": c, "question": "Who?"} for c in ("2019/02", "2024/01")]
+    train, validation = split([*rows, {"circular": "2024/01", "question": None}], {"2018/03"})
+    assert [q["circular"] for q in train] == ["2024/01"]
+    assert [q["circular"] for q in validation] == ["2019/02"]
+    with pytest.raises(ValueError, match="2018/03"):
+        split([{"circular": "2018/03", "question": "Who?"}], {"2018/03"})
+
+
+def test_small_noisy_gain_is_not_enough():
+    old = np.array([1, 0.5, 0, 1, 0.2] * 10)
+    assert lowest_gain(old + 0.1, old) > 0
+    assert lowest_gain(np.roll(old, 1) + 0.01, old) < 0

@@ -14,6 +14,11 @@ STEMMERS = {
 }
 
 
+def index_texts(passages: list[dict], titles: dict) -> list[str]:
+    """What is searched: circular title and section heading in front of the passage."""
+    return [f"{titles[p['circular'], p['lang']]}. {p['section']}. {p['text']}" for p in passages]
+
+
 def tokens(text: str, lang: str) -> list[str]:
     return STEMMERS[lang].stemWords(re.findall(r"\w+", text.lower()))
 

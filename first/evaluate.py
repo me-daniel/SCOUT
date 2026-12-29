@@ -13,9 +13,9 @@ from pathlib import Path
 
 import numpy as np
 
-from scout.corpus import read_table
+from scout.corpus import read_titles
 from scout.passages import OUT
-from scout.search import BM25, Dense
+from scout.search import BM25, Dense, index_texts
 
 QUESTIONS = Path(__file__).with_name("questions.jsonl")
 # the safetensors conversions, because the main branch only has an old pickle checkpoint
@@ -69,10 +69,11 @@ def report(name: str, rank: np.ndarray) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--lang", choices=["de", "fr"], required=True)
-    lang = parser.parse_args().lang
+    parser.add_argument("--model", help="also score this fine-tuned model")
+    args = parser.parse_args()
+    lang = args.lang
 
     passages = [json.loads(line) for line in OUT.open(encoding="utf-8")]
-    titles = {(r["number"], x): r[f"title_{x}"] for r in read_table() for x in ("de", "fr", "en")}
     questions = [json.loads(line) for line in QUESTIONS.open(encoding="utf-8")]
     held_out = {q["circular"] for q in questions}
     english = [p for p in passages if p["lang"] == "en" and p["circular"] in held_out]
@@ -85,10 +86,10 @@ def main() -> None:
     }
     results = []
     docs = [p for p in passages if p["lang"] == lang]
-    texts = [f"{titles[p['circular'], lang]}. {p['section']}. {p['text']}" for p in docs]
+    texts = index_texts(docs, read_titles())
     index = {(p["circular"], p["rz"]): i for i, p in enumerate(docs)}
     bm25 = BM25(texts, lang)
-    dense = {m: Dense(texts, m) for m in MODELS}
+    dense = {m: Dense(texts, m) for m in (*MODELS, *filter(None, [args.model]))}
     for name, (queries, keys) in sets.items():
         usable = [i for i, k in enumerate(keys) if k & index.keys()]
         queries = [queries[i] for i in usable]

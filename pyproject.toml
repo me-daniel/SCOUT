@@ -6,13 +6,18 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
+    "accelerate>=1.16.0",
+    "alembic>=1.20.1",
+    "datasets>=5.2.0",
     "httpx",
+    "mlflow-skinny>=3.19.0",
     "numpy>=2.6.0",
     "pymupdf",
     "sacremoses>=0.2.0",
     "sentence-transformers>=6.3.0",
     "sentencepiece>=0.2.3",
     "snowballstemmer>=3.2.1",
+    "sqlalchemy>=2.1.10",
 ]
 
 [dependency-groups]

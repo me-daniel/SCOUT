@@ -25,6 +25,28 @@ The PDFs and their text are not in this repo, because FINMA allows reproduction 
 
 ## Results
 
-Not final yet: the baseline on all 37 circulars is running and nothing has been trained.
+Before any training. The search covers all 37 circulars (about 2,900 passages per language).
+
+68 questions, right passage first / in the top 5:
+
+| System | German | French |
+|---|---|---|
+| BM25, English question | 3% / 6% | 1% / 10% |
+| BM25, translated question | 12% / 37% | 22% / 41% |
+| multilingual-e5-base | 41% / 63% | 44% / 74% |
+| bge-m3 | 59% / 82% | 60% / 87% |
+
+With 68 questions these numbers are rough: the 95% interval for bge-m3 in the top 5 is 74-91% in German and 78-94% in French.
+
+589 official English paragraphs, right passage first / in the top 5:
+
+| System | German | French |
+|---|---|---|
+| BM25, English paragraph | 8% / 20% | 8% / 24% |
+| BM25, translated paragraph | 93% / 97% | 92% / 96% |
+| multilingual-e5-base | 72% / 84% | 85% / 94% |
+| bge-m3 | 96% / 99% | 95% / 99% |
+
+Full paragraphs share their terms with the original, so translation plus BM25 is almost enough there. Short questions in everyday words are the hard case.
 
 Test questions are LLM-drafted; part of any gain may reflect LLM phrasing rather than real user queries.

@@ -66,6 +66,10 @@ def build_rows(lists: dict[str, list[dict]]) -> list[dict]:
     return sorted(rows.values(), key=lambda r: r["number"])
 
 
+def read_titles() -> dict[tuple[str, str], str]:
+    return {(r["number"], x): r[f"title_{x}"] for r in read_table() for x in ("de", "fr", "en")}
+
+
 def read_table() -> list[dict]:
     with TABLE.open(encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
