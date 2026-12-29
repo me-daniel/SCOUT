@@ -3,13 +3,14 @@
 python -m first.train --epochs 1
 
 Four training circulars are set aside for validation. A new model is promoted (models/current.json)
-only if it beats the current one on them by more than chance. The test set plays no part in that
-decision.
+only if it beats the current one on them by MIN_GAIN and by more than chance.
+The test set plays no part in that decision.
 """
 
 import argparse
 import json
 import time
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +25,8 @@ BASE = "BAAI/bge-m3"
 # two on banks, one on insurers, one on securities trading
 VALIDATION = {"2019/02", "2017/05", "2018/02", "2025/01"}
 CURRENT = Path("models/current.json")
+# smallest mean gain in MRR@10 worth a new model, fixed before the first full training run
+MIN_GAIN = 0.02
 
 
 def split(questions: list[dict], held_out: set[str]) -> tuple[list[dict], list[dict]]:
@@ -49,10 +52,22 @@ def mrr(model: str, questions: list[dict], passages: list[dict], device: str) ->
     return np.mean(values, axis=0)
 
 
-def lowest_gain(new: np.ndarray, old: np.ndarray) -> float:
-    """Lower end of the 95% bootstrap interval of the mean gain per question."""
-    boot = np.random.default_rng(0).choice(new - old, (4000, len(new)))
+def paragraph_gains(new: np.ndarray, old: np.ndarray, questions: list[dict]) -> np.ndarray:
+    """Mean gain per paragraph. Questions from its German and French version are not independent."""
+    groups = defaultdict(list)
+    for q, gain in zip(questions, new - old, strict=True):
+        groups[q["circular"], q["rz"]].append(gain)
+    return np.array([np.mean(g) for g in groups.values()])
+
+
+def lowest_gain(gains: np.ndarray) -> float:
+    """Lower end of the 95% bootstrap interval of the mean gain."""
+    boot = np.random.default_rng(0).choice(gains, (4000, len(gains)))
     return float(np.percentile(boot.mean(1), 2.5))
+
+
+def promote(gains: np.ndarray) -> bool:
+    return bool(gains.mean() >= MIN_GAIN and lowest_gain(gains) > 0)
 
 
 def fit(pairs: list[tuple[str, str]], out: Path, args: argparse.Namespace) -> None:
@@ -134,12 +149,20 @@ def main() -> None:
         current = json.loads(CURRENT.read_text())["model"] if CURRENT.exists() else BASE
         old = mrr(current, validation, passages, args.device)
         new = mrr(str(out), validation, passages, args.device)
-        gain = lowest_gain(new, old)
-        promoted = gain > 0
-        metrics = {"validation_mrr": new.mean(), "current_mrr": old.mean(), "lowest_gain": gain}
+        gains = paragraph_gains(new, old, validation)
+        lowest, promoted = lowest_gain(gains), promote(gains)
+        metrics = {
+            "validation_mrr": new.mean(),
+            "current_mrr": old.mean(),
+            "gain": gains.mean(),
+            "lowest_gain": lowest,
+        }
         mlflow.log_metrics(metrics | {"promoted": int(promoted)})
         print(f"validation MRR@10: {current} {old.mean():.3f}, {out} {new.mean():.3f}")
-        print(f"gain of at least {gain:+.3f} (95% interval), promoted: {promoted}")
+        print(
+            f"mean gain {gains.mean():+.3f} over {len(gains)} paragraphs, "
+            f"at least {lowest:+.3f} (95% interval), promoted: {promoted}"
+        )
         if promoted:
             CURRENT.write_text(json.dumps({"model": str(out), "validation_mrr": new.mean()}))
 

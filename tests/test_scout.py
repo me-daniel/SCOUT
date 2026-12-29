@@ -5,7 +5,7 @@ import pytest
 
 from first.evaluate import ranks
 from first.generate import ask, training_passages
-from first.train import lowest_gain, split
+from first.train import paragraph_gains, promote, split
 from scout.corpus import build_rows, parse_title
 from scout.passages import Mark, Passage, main_run, parse, read_image
 from scout.search import BM25
@@ -142,7 +142,15 @@ def test_split_keeps_circulars_apart():
         split([{"circular": "2018/03", "question": "Who?"}], {"2018/03"})
 
 
-def test_small_noisy_gain_is_not_enough():
-    old = np.array([1, 0.5, 0, 1, 0.2] * 10)
-    assert lowest_gain(old + 0.1, old) > 0
-    assert lowest_gain(np.roll(old, 1) + 0.01, old) < 0
+def test_only_a_clear_and_large_enough_gain_is_promoted():
+    noise = np.array([0.3, -0.3] * 25)
+    assert promote(np.full(50, 0.1))
+    assert not promote(np.full(50, 0.01))  # certain but too small
+    assert not promote(noise + 0.03)  # large enough but could be chance
+
+
+def test_german_and_french_question_on_one_paragraph_count_once():
+    keys = [("2017/05", "1"), ("2017/05", "1"), ("2017/05", "2")]
+    questions = [{"circular": c, "rz": rz} for c, rz in keys]
+    gains = paragraph_gains(np.array([1, 0.5, 0.25]), np.array([0, 0.5, 0]), questions)
+    assert gains.tolist() == [0.5, 0.25]
