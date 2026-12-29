@@ -15,7 +15,7 @@ import numpy as np
 
 from scout.corpus import read_titles
 from scout.passages import OUT
-from scout.search import BM25, Dense, index_texts
+from scout.search import BASE, BM25, Dense, index_texts
 
 QUESTIONS = Path(__file__).with_name("questions.jsonl")
 # the safetensors conversions, because the main branch only has an old pickle checkpoint
@@ -66,6 +66,22 @@ def report(name: str, rank: np.ndarray) -> dict:
     return {"system": name, "ranks": rank.tolist()}
 
 
+def paired(new: np.ndarray, old: np.ndarray) -> dict[str, tuple[float, float, float]]:
+    """Mean difference per query between two systems, with its 95% bootstrap interval."""
+    measures = {
+        "hit@1": lambda rank: (rank <= 1).astype(float),
+        "hit@5": lambda rank: (rank <= 5).astype(float),
+        "MRR@10": lambda rank: np.where(rank <= 10, 1 / rank, 0),
+    }
+    result = {}
+    for name, measure in measures.items():
+        gain = measure(new) - measure(old)
+        boot = np.random.default_rng(0).choice(gain, (4000, len(gain))).mean(1)
+        low, high = np.percentile(boot, [2.5, 97.5])
+        result[name] = (float(gain.mean()), float(low), float(high))
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--lang", choices=["de", "fr"], required=True)
@@ -106,6 +122,11 @@ def main() -> None:
             results.append({"set": name, "lang": lang, **entry})
             if system == "BM25, translated query" and name == "questions":
                 results[-1]["translated"] = translated
+        if args.model:
+            new, old = (ranks(systems[m], gold) for m in (args.model, BASE))
+            print(f"  {args.model} minus {BASE}:")
+            for measure, (gain, low, high) in paired(new, old).items():
+                print(f"    {measure:7} {gain:+.3f} [{low:+.3f} to {high:+.3f}]")
     out = Path(f"data/eval_{lang}.json")
     out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
 

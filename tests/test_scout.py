@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from first import generate
-from first.evaluate import ranks
+from first.evaluate import paired, ranks
 from first.generate import ask, training_passages
 from first.train import paragraph_gains, promote, split
 from scout.app import Search, create_app, subtitle
@@ -224,3 +224,11 @@ def test_generation_stops_when_no_reply_is_usable_and_asks_again(tmp_path, monke
     generate.main()  # already answered, nothing is added
     lines = (tmp_path / "generated.jsonl").read_text().splitlines()
     assert [json.loads(line)["question"] for line in lines] == [None, "Who?"]
+
+
+def test_paired_difference_compares_query_by_query():
+    old = np.array([2, 7, 1, 20])
+    better = paired(np.array([1, 1, 1, 1]), old)
+    assert better["hit@1"][0] == 0.75
+    assert better["hit@5"][0] == 0.5
+    assert paired(old, old)["MRR@10"] == (0, 0, 0)
